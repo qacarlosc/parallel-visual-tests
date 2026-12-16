@@ -19,16 +19,16 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # pinned: visual baselines depend on the OS image
     timeout-minutes: 15
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -49,6 +49,12 @@ jobs:
         env:
           CI: true
 
+      - name: Verify the suite against the new baselines
+        if: ${{ inputs.update_snapshots }}
+        run: npx playwright test --reporter=html,list
+        env:
+          CI: true
+
       - name: Commit updated baselines
         if: ${{ inputs.update_snapshots }}
         run: |
@@ -61,7 +67,7 @@ jobs:
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}          # upload even when tests fail
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-report
           path: playwright-report/
@@ -69,7 +75,7 @@ jobs:
 
       - name: Upload test results (traces, screenshots, diffs)
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-results
           path: test-results/
