@@ -5,6 +5,17 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Manual run from the Actions tab. Tick "update_snapshots" to regenerate the
+  # visual baselines on the CI runner and commit them back to the branch.
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: 'Regenerate visual baselines (toHaveScreenshot) and commit them'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # only used by the "Commit updated baselines" step
 
 jobs:
   test:
@@ -27,9 +38,26 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run Playwright tests
+        if: ${{ !inputs.update_snapshots }}
         run: npx playwright test --reporter=html,list
         env:
           CI: true
+
+      - name: Regenerate visual baselines
+        if: ${{ inputs.update_snapshots }}
+        run: npx playwright test --update-snapshots --reporter=html,list
+        env:
+          CI: true
+
+      - name: Commit updated baselines
+        if: ${{ inputs.update_snapshots }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/*-snapshots/
+          git diff --cached --quiet && echo "Baselines unchanged" && exit 0
+          git commit -m "Update visual baselines from CI runner"
+          git push
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}          # upload even when tests fail
